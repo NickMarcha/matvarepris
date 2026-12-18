@@ -63,8 +63,8 @@ export const Nutrition = register(
 
 export const Offer = register(
   z.object({
-    chain: z.string().describe("Chain key: meny, spar, joker (NorgesGruppen), oda, bunnpris and others (Kassalapp), or kiwi, rema, extra and others (reported); see /chains"),
-    source: z.enum(["ngdata", "kassalapp", "reported"]).describe("Where this price comes from: the chain's own webshop search, kassal.app, or prices people reported from receipts and shelves"),
+    chain: z.string().describe("Chain key: meny, spar, joker (NorgesGruppen), oda, bunnpris and others (Kassalapp), kiwi, rema, extra and others (reported), or woltmarket, meny-wolt (Wolt venues); see /chains"),
+    source: z.enum(["ngdata", "kassalapp", "reported", "wolt"]).describe("Where this price comes from: the chain's own webshop search, kassal.app, prices people reported from receipts and shelves, or a venue's listing on Wolt"),
     productId: z.number().int().describe("Internal, per chain. Store EANs, not this"),
     price: z.number().nullable().describe("Kroner for one package"),
     comparePricePerUnit: z.number().nullable().describe("Kroner per compareUnit"),
@@ -101,7 +101,7 @@ export const Item = register(
       .describe("kjott, gelatin, honning. null = not crawled; [] also covers products with no ingredient list"),
     offers: z.array(Offer).describe("Cheapest first. Empty for a product no chain we read sells, known from infoSource only"),
     infoSource: z
-      .enum(["ngdata", "kassalapp", "openfoodfacts", "reported"])
+      .enum(["ngdata", "kassalapp", "openfoodfacts", "reported", "wolt"])
       .describe("Where title, picture and nutrition came from. openfoodfacts data is ODbL: credit Open Food Facts when you show it"),
   }),
   "Item",
@@ -172,8 +172,12 @@ export const Chain = register(
     key: z.string(),
     displayName: z.string(),
     source: z
-      .enum(["ngdata", "kassalapp", "reported"])
-      .describe("Where prices come from: ngdata (the chain's own webshop search), kassalapp (kassal.app, second-hand) or reported (people's receipts and shelf prices, POST /prices)"),
+      .enum(["ngdata", "kassalapp", "reported", "wolt"])
+      .describe("Where prices come from: ngdata (the chain's own webshop search), kassalapp (kassal.app, second-hand), reported (people's receipts and shelf prices, POST /prices) or wolt (a venue's listing on Wolt, delivery fees not included)"),
+    storeChain: z
+      .string()
+      .nullable()
+      .describe("For a store's shop on a delivery app: the chain it is, e.g. meny for meny-wolt. null otherwise, and for Wolt's own Wolt Market"),
     productCount: z.number().int(),
     lastCheckedAt: timestamp.nullable(),
   }),

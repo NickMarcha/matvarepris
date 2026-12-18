@@ -105,6 +105,9 @@ export default function App() {
             </span>
           )}
           <button onClick={() => setCartOpen(true)}>Handlekurv ({totalCount})</button>
+          <a className="back-link" href="/matsvinn">
+            Matsvinn →
+          </a>
           <a className="back-link" href="/settings">
             Innstillinger →
           </a>

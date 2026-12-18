@@ -2,6 +2,7 @@ import type {
   CartPricingResponse,
   Category,
   Chain,
+  ClearanceItem,
   EanHistoryResponse,
   Filters,
   GroupedProductsResponse,
@@ -107,5 +108,11 @@ export async function fetchProductDetail(id: number): Promise<ProductDetail> {
 export async function fetchStats(): Promise<Stats> {
   const res = await fetch(`${API_URL}/api/stats`);
   if (!res.ok) throw new Error(`Failed to fetch stats: ${res.status}`);
+  return res.json();
+}
+
+export async function fetchClearance(): Promise<{ items: ClearanceItem[] }> {
+  const res = await fetch(`${API_URL}/api/clearance`);
+  if (!res.ok) throw new Error(`Failed to fetch clearance: ${res.status}`);
   return res.json();
 }

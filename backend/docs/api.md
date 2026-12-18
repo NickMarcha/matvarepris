@@ -1,8 +1,8 @@
 # MatvarePris API, version 1
 
-Contract version: 3
+Contract version: 4
 
-<!-- Checked against: 5bd19163ede7 -->
+<!-- Checked against: 7d06f63bc9b4 -->
 
 Answers: how does another program get grocery products, prices and nutrition (Meny, Spar and Joker first-hand, more chains via Kassalapp and from people's receipts) out of this, how does it keep up when they change, and how does a client app report prices it has seen?
 
@@ -15,6 +15,7 @@ Base path: `/api/v1`. The unversioned `/api/*` routes belong to this project's o
 - Products come from NorgesGruppen's public search backend for three chains: `meny`, `spar` and `joker`. Kiwi has no webshop and isn't included. The catalog refreshes once a day, at 03:00 UTC, and again whenever the server restarts.
 - Right after each refresh, prices for the same EANs at other chains are fetched from [Kassalapp](https://kassal.app). As of November 2026 that adds `oda`, `bunnpris` and `europris`. Kassalapp also lists Kiwi, Rema and Coop, but stopped updating them in 2024, and prices older than 7 days are left out, so those chains show up only if Kassalapp starts updating them again. `GET /chains` says which source each chain comes from. Kassalapp offers only cover EANs the NorgesGruppen catalog already has (8-14 digits; the short item codes are NorgesGruppen's own), and they carry no offer or discount fields: `isOffer` is always false and `productUrl` is null.
 - Prices for chains neither source covers (`kiwi`, `rema`, `extra`, `prix`, `mega`, `obs`, `coopmarked`) come from people: a client app with a key sends prices from receipts and shelves (`POST /prices`). The newest report from the last 60 days is that chain's offer. Older than that, the offer turns `inStock: false`. One person's receipt isn't the whole chain's price, and a chain can be days behind, so look at `checkedAt`. Reports for chains that already have a direct or Kassalapp price are kept but don't replace it.
+- Two Wolt venues are read once a day from Wolt's own listings: `woltmarket` (Wolt Market Sentrum, Wolt's own grocery store) and `meny-wolt` (MENY Bjørvika's shop on Wolt). Their offers have `source: "wolt"`. The price is what the item costs in the app, without Wolt's delivery and service fees, so the cheapest offer isn't always the cheapest way to buy it. `meny-wolt` has `storeChain: "meny"` in `GET /chains`. Wolt offers have no promotion name and no product URL; `isOffer` and `originalPrice` are set when Wolt shows a crossed-out price. Clearance items (short-dated, often half price) are not offers: they never set an item's price.
 - Prices from ngdata and Kassalapp are chain-wide web prices, not a particular store's shelf price. Reported prices are one store's shelf price on one day.
 - Barcodes no chain we read sells (Coop's and Rema's own brands, imports) can still be known: when a client with a key asks for one, it is looked up on Kassalapp and then [Open Food Facts](https://openfoodfacts.org), and kept. Such an item has `offers: []` until someone reports a price. Open Food Facts data is under the ODbL: when you show an item with `infoSource: "openfoodfacts"`, credit Open Food Facts.
 - Nutrition, allergens and ingredients aren't in the bulk catalog. A background crawler reads them from each product page at about one page every 2-3 seconds, so a new install takes about half a day to fill them in. Until then most items have `nutrition: null`.
@@ -50,7 +51,7 @@ Everything is keyed by EAN (the barcode). One item is one EAN, with one offer pe
 }
 ```
 
-- `offers` is sorted cheapest first. Each offer's `source` says where its price comes from: `ngdata`, `kassalapp` or `reported`. For a reported offer, `checkedAt` is the day the newest report was seen in the store. `price` is kroner for one package. `comparePricePerUnit` is kroner per `compareUnit` (`kg`, `l` or `stk`), the number the stores print as "kr/kg".
+- `offers` is sorted cheapest first. Each offer's `source` says where its price comes from: `ngdata`, `kassalapp`, `reported` or `wolt`. For a reported offer, `checkedAt` is the day the newest report was seen in the store. `price` is kroner for one package. `comparePricePerUnit` is kroner per `compareUnit` (`kg`, `l` or `stk`), the number the stores print as "kr/kg".
 - `content` is how much one package holds, in `compareUnit`. It is computed as `price / comparePricePerUnit` from the first offer that has both, because the store's own `weight` field is shipping mass, even for drinks. It's `null` when no offer has both numbers. For loose produce sold by weight it comes out as 1 kg, which means "priced per kg", not "a 1 kg bag".
 - `title`, `category` and the rest describe the chain whose nutrition was crawled most recently. Category names differ by chain ("Fisk & skalldyr", "Fisk og skalldyr", "Fisk/Skalldyr"), and this API doesn't merge them.
 - `nutrition` is `null` until the product page has been crawled. After that it holds per-100 g values, and any of them can still be `null` when the page didn't list it:
@@ -66,7 +67,7 @@ Everything is keyed by EAN (the barcode). One item is one EAN, with one offer pe
 
   `netCarbs` is carbs minus fiber, never below 0. The three `...Percent` fields are each macro's share of energy (4 kcal/g for protein and carbs, 9 for fat). They are `null` below 5 kcal per 100 g, because bulk candy and salad bars often carry placeholder values like 1 kcal.
 - `allergens` is the list of allergens the product contains, using these keys: `egg`, `fisk`, `gluten`, `melk`, `notter`, `peanotter`, `selleri`, `sennep`, `sesam`, `skalldyr`, `soya`, `sulfitt`, `blotdyr`, `lupiner`. `[]` means the store declares none. `null` means unknown.
-- `infoSource` says where the title, picture and nutrition came from: `ngdata` (a NorgesGruppen product page), `kassalapp` or `openfoodfacts` (the catalog, for products no NorgesGruppen chain sells), or `reported` when nothing better is known.
+- `infoSource` says where the title, picture and nutrition came from: `ngdata` (a NorgesGruppen product page), `kassalapp` or `openfoodfacts` (the catalog, for products no NorgesGruppen chain sells), or `reported` or `wolt` when nothing better is known.
 - `dietFlags` holds what the ingredient parser found: `kjott` (meat), `gelatin`, `honning` (honey). `null` means the product page hasn't been crawled. `[]` means the parser found none of them, and that includes products whose page has no ingredient list at all, so `[]` alone doesn't prove a product is vegetarian.
 
 ## Endpoints
@@ -120,7 +121,7 @@ Price history per chain: `{ ean, chains: [{ chain, productId, title, subtitle, c
 
 ### `GET /api/v1/chains`
 
-`[{ key, displayName, source, productCount, lastCheckedAt }]`. `source` is `ngdata` (the chain's own webshop search), `kassalapp` or `reported`. `lastCheckedAt` is the last time the catalog refresh saw any product from that chain, or for a reported chain, the newest report's date.
+`[{ key, displayName, source, storeChain, productCount, lastCheckedAt }]`. `source` is `ngdata` (the chain's own webshop search), `kassalapp`, `reported` or `wolt`. `storeChain` is set for a store's shop on a delivery app and names the chain it belongs to (`meny` for `meny-wolt`); otherwise null. `lastCheckedAt` is the last time the catalog refresh saw any product from that chain, or for a reported chain, the newest report's date.
 
 ### `POST /api/v1/prices` (client key)
 
@@ -208,3 +209,4 @@ These are outside v1 and listed only so the 401 makes sense. `POST /api/ingest/r
 - **1** (2026-10-10). First version.
 - **2** (2026-11-13). Offers can now come from chains other than `meny`, `spar` and `joker` (`oda`, `bunnpris` and `europris` so far, via Kassalapp), so don't hard-code the chain list; read `GET /chains`. Chains gained `source`. Kassalapp offers have no promotion data and no product URL.
 - **3** (2026-11-13). Prices reported by people (`POST /prices`, client key) for Kiwi, Rema and the Coop chains. Offers gained `source`, items gained `infoSource`, chains can have `source: "reported"`. An item can now have `offers: []` (a barcode known only from the catalog), from `/products/{ean}` and `/products/lookup`. `/products/{ean}` can answer 503 with `sourcesDown` for a client with a key.
+- **4** (2026-12-18). Wolt venues as chains (`woltmarket`, `meny-wolt`): offers, items' `infoSource` and chains can have `source: "wolt"`. Their prices leave out delivery fees. Chains gained `storeChain`.

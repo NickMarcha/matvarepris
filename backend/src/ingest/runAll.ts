@@ -1,7 +1,11 @@
 import { CHAINS } from "../chains.js";
 import { ingestChain, type IngestSummary } from "./ingestChain.js";
 import { ingestKassalapp, kassalappEnabled } from "./kassalappIngest.js";
+import { ingestWolt } from "./woltIngest.js";
 import { expireReported } from "../reported/reported.js";
+
+// Off for a local copy of the production database, like NUTRITION_CRAWL.
+const WOLT_INGEST = process.env.WOLT_INGEST !== "false";
 
 let running = false;
 let lastRun: { startedAt: string; finishedAt: string; summaries: IngestSummary[] } | null = null;
@@ -38,6 +42,17 @@ export async function runAllChains(): Promise<IngestSummary[]> {
       }
     } else {
       console.log("[ingest] KASSALAPP_API_KEY not set, skipping kassalapp");
+    }
+    // Independent of the chains above; its own failures only log.
+    if (WOLT_INGEST) {
+      console.log("[ingest] starting wolt");
+      try {
+        const woltSummaries = await ingestWolt();
+        for (const s of woltSummaries) console.log("[ingest] finished wolt:", s);
+        summaries.push(...woltSummaries);
+      } catch (err) {
+        console.error("[ingest] wolt failed:", err);
+      }
     }
     try {
       const expired = await expireReported();

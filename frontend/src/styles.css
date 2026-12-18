@@ -1048,3 +1048,24 @@ tbody tr:hover {
   display: block;
   margin-top: 4px;
 }
+
+/* /matsvinn (ClearancePage.tsx) */
+.clearance-table td {
+  vertical-align: top;
+}
+
+.clearance-muted {
+  color: var(--text-muted);
+}
+
+.clearance-good {
+  color: var(--good);
+}
+
+.clearance-bad {
+  color: var(--text-secondary);
+}
+
+.clearance-soldout td {
+  color: var(--text-muted);
+}

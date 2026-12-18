@@ -8,7 +8,9 @@ Personal full-stack tool for browsing/filtering NorgesGruppen grocery data
 (Meny, Spar, Joker) with better filtering than the official sites expose,
 plus price-history tracking. Prices for the same EANs at other chains (Oda,
 Bunnpris, Europris) come second-hand from Kassalapp's API, and Kiwi, Rema and
-the Coop chains get prices people report through Susdi (#124). Node/TypeScript + Express backend, React/Vite
+the Coop chains get prices people report through Susdi (#124). Two Wolt
+venues (Wolt Market, Meny on Wolt) are read from Wolt's own listings, with
+their clearance ("Stopp matsvinn") kept apart (#180). Node/TypeScript + Express backend, React/Vite
 frontend, Postgres, all run via Docker Compose.
 
 **Read `README.md` for the "why"** — API reverse-engineering notes, the
@@ -44,7 +46,7 @@ Frontend `:5173`, backend `:4000`, Postgres `:5432`. Copy `.env.example` to
 
 ```
 backend/src/
-  chains.ts                 chain registry: ngdata CHAINS (meny/spar/joker; Kiwi excluded, no webshop) + KASSALAPP_STORES code->key map
+  chains.ts                 chain registry: ngdata CHAINS (meny/spar/joker; Kiwi excluded, no webshop) + KASSALAPP_STORES code->key map + WOLT_VENUES
   server.ts                 express app wiring, migration run, scheduler + nutrition crawler startup
   clientAuth.ts             REPORT_API_KEYS ("name:key,..."): requireClient for POST/DELETE /v1/prices, identifyClient for catalog lookups
   catalog/catalog.ts        barcodes no chain sells: Kassalapp GET /products/ean then Open Food Facts, cached in catalog_products (30 d found, 7 d missing); SourcesDown when nothing found and a source didn't answer
@@ -60,6 +62,7 @@ backend/src/
     scheduler.ts               node-cron wrapper, reads CRON_SCHEDULE
     kassalappClient.ts        POST /products/prices-bulk (100 EANs/call, spaced for the 60/min limit, 429 retry)
     kassalappIngest.ts        runs after the ngdata chains in runAll: prices our 8-14 digit EANs at other chains, needs KASSALAPP_API_KEY
+    woltClient.ts / woltParse.ts / woltIngest.ts   Wolt venues: category tree, then every leaf category (1 req/s); shelf items -> products, clearance -> clearance_offers. WOLT_INGEST=false skips it; `npm run ingest-wolt` runs it alone, `npm run check-wolt` checks the parsing
     productDetail.ts          on-demand scraper: pulls ingredients/allergens/nutrition/origin from a product's own page (RSC JSON blob)
     nutritionSync.ts          syncProductNutrition() — shared by the on-demand detail route AND the background crawler; also calls classifyDiet()
     nutritionCrawler.ts       slow sequential background crawler, backlog = products WHERE nutrition_fetched_at IS NULL
@@ -72,6 +75,7 @@ backend/src/
     ingest.ts                 POST /api/ingest/run, GET /api/ingest/status
     stats.ts                  GET /api/stats — dashboard aggregate for the /stats page
     dietClassification.ts     GET .../report (unmatched-token frequency), POST .../reclassify
+    clearance.ts              GET /api/clearance — active clearance items with the cheapest price for the same EAN anywhere
 
 frontend/src/
   types.ts                   Product/Filters/Chain/Category/Stats/ProductDetail shapes — mirrors backend API JSON shape
@@ -81,6 +85,7 @@ frontend/src/
   App.tsx                    main page: filter state (URL-driven) + settings state (localStorage-driven) + product table
   SettingsPage.tsx           /settings — toggle hidden chains/categories, unified `update(patch)` merge helper
   StatsPage.tsx               /stats — crawler progress, catalog aggregates
+  ClearancePage.tsx           /matsvinn — clearance items vs the cheapest shelf price elsewhere
   main.tsx                    3-way routing by window.location.pathname (/, /settings, /stats) — plain <a> nav, no router lib
   components/
     FilterBar.tsx             search/chain/price/nutrition filter controls, chain chips filtered by hiddenChains
@@ -94,7 +99,9 @@ frontend/src/
 
 ## Data model (Postgres)
 
-- **`chains`** — key, chain_id, display_name, `source` (`ngdata` | `kassalapp`).
+- **`chains`** — key, chain_id, display_name, `source` (`ngdata` | `kassalapp` |
+  `reported` | `wolt`), `store_chain` (a Wolt venue's physical chain, e.g.
+  `meny-wolt` -> `meny`; NULL for Wolt Market).
   ngdata rows are seeded by migration 0001; Kassalapp rows (chain_id NULL) are
   inserted by the ingest the first time a store has a fresh price.
 - **Kassalapp rows in `products`** carry only title, price, compare price/unit
@@ -139,6 +146,15 @@ frontend/src/
   from Kassalapp or Open Food Facts (ODbL, credit it). Looked up only for
   callers with a client key (shared Kassalapp budget); public reads get the
   cache. Fills in brand/picture/nutrition for items with no ngdata row.
+- **Wolt rows in `products`** (chains `woltmarket`, `meny-wolt`): title, raw
+  top-level Wolt category, price, unit price, crossed-out price as
+  `original_price`, sold-out. No nutrition, brand or image; same rule as
+  Kassalapp rows, never crawl them. Prices leave out Wolt's delivery fees.
+- **`clearance_offers`** — clearance items per (chain, Wolt item id). Never
+  in `products` or `price_history`: a clearance item has the same EAN as the
+  shelf item in the same venue, and a half-price short-dated pack must not
+  become the item's price. `gone_at` is set when it leaves the listing (only
+  after a crawl with no errors); rows gone 90 days are deleted.
 - **`schema_migrations`** — tracks applied migration filenames.
 
 Net carbs and the macro-%-of-energy fields (`proteinPercent`/etc.) are

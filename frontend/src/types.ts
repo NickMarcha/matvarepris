@@ -95,7 +95,8 @@ export interface Category {
 export interface Chain {
   key: string;
   displayName: string;
-  source: "ngdata" | "kassalapp" | "reported";
+  source: "ngdata" | "kassalapp" | "reported" | "wolt";
+  storeChain: string | null;
   productCount: number;
   lastCheckedAt: string | null;
 }
@@ -278,4 +279,32 @@ export interface CartPricingEntry {
 
 export interface CartPricingResponse {
   items: Record<string, CartPricingEntry[]>;
+}
+
+export interface ClearanceItem {
+  id: number;
+  chain: string;
+  chainName: string;
+  ean: string | null;
+  title: string;
+  description: string | null;
+  price: number;
+  originalPrice: number | null;
+  discountPercent: number | null;
+  comparePricePerUnit: number | null;
+  compareUnit: string | null;
+  stock: number | null;
+  soldOut: boolean;
+  bestBefore: string | null;
+  imageUrl: string | null;
+  firstSeenAt: string;
+  shelfPriceHere: number | null;
+  cheapest: {
+    chain: string;
+    chainName: string;
+    price: number;
+    comparePricePerUnit: number | null;
+    compareUnit: string | null;
+    isOffer: boolean;
+  } | null;
 }

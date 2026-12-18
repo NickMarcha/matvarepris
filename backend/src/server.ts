@@ -13,6 +13,7 @@ import ingestRouter from "./routes/ingest.js";
 import statsRouter from "./routes/stats.js";
 import dietClassificationRouter from "./routes/dietClassification.js";
 import v1Router from "./routes/v1.js";
+import clearanceRouter from "./routes/clearance.js";
 import { warnIfAdminOpen } from "./auth.js";
 
 const PORT = Number(process.env.PORT ?? 4000);
@@ -38,6 +39,7 @@ async function main() {
   app.use("/api", ingestRouter);
   app.use("/api", statsRouter);
   app.use("/api", dietClassificationRouter);
+  app.use("/api", clearanceRouter);
 
   // Versioned API for other programs; contract in docs/api.md.
   app.get("/api/v1/health", (_req, res) => res.json({ ok: true }));
