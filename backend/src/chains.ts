@@ -35,7 +35,9 @@ export const NGDATA_STORE_CODES = new Set(["MENY_NO", "SPAR_NO", "JOKER_NO"]);
 // its own chain. storeChain links a physical store's Wolt shop to that
 // chain, for comparing its prices with the store's own; Wolt Market is
 // Wolt's own dark store and has none. Keep this list short: a venue is
-// ~250 category requests a day.
+// ~250 category requests a day. Both are in Bergen, where the people using
+// this live (moved from Oslo in migration 0011): clearance is per venue, so
+// it has to be the store someone would actually order from.
 export interface WoltVenue {
   slug: string;
   key: string;
@@ -44,6 +46,6 @@ export interface WoltVenue {
 }
 
 export const WOLT_VENUES: WoltVenue[] = [
-  { slug: "wolt-market-sentrum", key: "woltmarket", displayName: "Wolt Market", storeChain: null },
-  { slug: "meny-bjorvika", key: "meny-wolt", displayName: "Meny på Wolt", storeChain: "meny" },
+  { slug: "wolt-market-bergen", key: "woltmarket", displayName: "Wolt Market", storeChain: null },
+  { slug: "meny-bergen-storsenter", key: "meny-wolt", displayName: "Meny på Wolt", storeChain: "meny" },
 ];

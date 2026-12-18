@@ -18,6 +18,8 @@ export type PriceReport = {
   price: number;
   observedOn: string; // YYYY-MM-DD
   kind: "receipt" | "shelf";
+  // A short-dated markdown. Stored, but never the chain's offer.
+  clearance?: boolean;
 };
 
 export type Rejection = { index: number; reason: "unknownChain" | "unknownProduct" | "tryAgain" };
@@ -50,7 +52,7 @@ async function identity(ean: string): Promise<{ title: string; subtitle: string 
 export async function refreshOffer(chain: string, ean: string): Promise<void> {
   const latest = await pool.query<{ price: string; observed_on: string }>(
     `SELECT price, observed_on::text FROM reported_prices
-     WHERE chain_key = $1 AND ean = $2 AND observed_on >= current_date - $3::int
+     WHERE chain_key = $1 AND ean = $2 AND observed_on >= current_date - $3::int AND NOT clearance
      ORDER BY observed_on DESC, created_at DESC LIMIT 1`,
     [chain, ean, REPORT_MAX_AGE_DAYS],
   );
@@ -134,11 +136,12 @@ export async function addReports(client: string, reporter: string, reports: Pric
       continue;
     }
     await pool.query(
-      `INSERT INTO reported_prices (ean, chain_key, price, observed_on, kind, client, reporter) VALUES ($1, $2, $3, $4::date, $5, $6, $7)`,
-      [r.ean, r.chain, r.price, r.observedOn, r.kind, client, reporter],
+      `INSERT INTO reported_prices (ean, chain_key, price, observed_on, kind, client, reporter, clearance)
+       VALUES ($1, $2, $3, $4::date, $5, $6, $7, $8)`,
+      [r.ean, r.chain, r.price, r.observedOn, r.kind, client, reporter, r.clearance ?? false],
     );
     accepted++;
-    if (chains.get(r.chain) === "reported") touched.add(`${r.chain}\u0000${r.ean}`);
+    if (chains.get(r.chain) === "reported" && !r.clearance) touched.add(`${r.chain}\u0000${r.ean}`);
   }
   for (const t of touched) {
     const [chain, ean] = t.split("\u0000");

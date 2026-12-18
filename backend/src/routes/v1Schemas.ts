@@ -248,6 +248,10 @@ export const PriceReportRequest = register(
           price: z.number().positive().max(100000).describe("Kroner for one package, after discounts"),
           observedOn: z.string().regex(DATE).describe("YYYY-MM-DD, at most 90 days ago and not in the future"),
           kind: z.enum(["receipt", "shelf"]),
+          clearance: z
+            .boolean()
+            .optional()
+            .describe("A short-dated markdown (Wolt's ** lines, a yellow sticker). Stored, but never becomes the chain's price"),
         }),
       )
       .min(1)

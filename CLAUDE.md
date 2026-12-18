@@ -142,11 +142,13 @@ frontend/src/
   date. Reports for ngdata/Kassalapp chains are stored but never touch
   `products`. Deleting a reporter rebuilds the rows their reports fed and
   deletes rows (with history) nobody else reported.
+- **`reported_prices.clearance`** — a reported short-dated markdown. Stored,
+  never fed into `products` by `refreshOffer`.
 - **`catalog_products`** — what a barcode is when no chain we read sells it,
   from Kassalapp or Open Food Facts (ODbL, credit it). Looked up only for
   callers with a client key (shared Kassalapp budget); public reads get the
   cache. Fills in brand/picture/nutrition for items with no ngdata row.
-- **Wolt rows in `products`** (chains `woltmarket`, `meny-wolt`): title, raw
+- **Wolt rows in `products`** (chains `woltmarket`, `meny-wolt`; Bergen venues, see `WOLT_VENUES`): title, raw
   top-level Wolt category, price, unit price, crossed-out price as
   `original_price`, sold-out. No nutrition, brand or image; same rule as
   Kassalapp rows, never crawl them. Prices leave out Wolt's delivery fees.

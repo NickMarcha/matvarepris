@@ -49,7 +49,7 @@ export default function ClearancePage() {
       <header className="app-header">
         <div>
           <h1>Matsvinn</h1>
-          <div className="subtitle">Varer med kort holdbarhet på Wolt Market, oppdatert hver natt. Leveringsgebyr kommer i tillegg.</div>
+          <div className="subtitle">Varer med kort holdbarhet på Wolt Market Bergen, oppdatert hver natt. Leveringsgebyr kommer i tillegg.</div>
         </div>
         <a className="back-link" href="/">
           ← Tilbake til produkter
